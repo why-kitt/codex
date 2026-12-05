@@ -330,6 +330,9 @@ jobs:
           Overrides apply until CLI exit without changing config.toml. Explicit retry limits also bound
           failed network connections. Windows background console fixes are supplied by upstream.
 
+          Set model_auto_compact_response_interval to a positive integer to compact after that
+          many completed model responses, including tool continuations. Zero or omitted disables it.
+
           Adds opt-in custom-provider capabilities.stateless_responses for rotating upstream
           resources: clears item IDs and encrypted reasoning on outbound copies, preserves
           tool call IDs, uses full-history HTTP and local compaction, and applies to child agents.

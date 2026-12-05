@@ -1,4 +1,14 @@
-# rust-v0.172.0 轻量适配验证
+# rust-v0.174.0 轻量适配验证
+
+2026-12-05 查询 GitHub 最新正式 release，为 2026-12-04 发布的 [`rust-v0.174.0`](https://github.com/openai/codex/releases/tag/rust-v0.174.0)。已核对标签对象 `1aa9d8b4d3737552402b954ea6cd8a83e8307605`，官方源码归档记录的提交为 `2d42293d1d32079068f1e4ed8aa70fdbf146ec01`。
+
+- 在从官方归档提取的干净补丁目标上，依次运行 `apply_patches.py --check` 和实际应用。5 组补丁共 146 项编辑通过，覆盖 49 个文件。
+- 适配中转站兼容补丁的回归测试，改用新版模型客户端接受的 `ThreadContextIds` 和测试辅助函数 `thread_context_ids()`。
+- 补丁后的配置 schema 可以解析，本地引用全部有效。已核对新配置 `model_auto_compact_response_interval` 的顶层可选整数类型、TOML 写法和原有三个配置入口。
+- 新增回归用例覆盖会话恢复后跨轮计数、无 token 用量的工具回复触发压缩、摘要不计数，以及阈值再次在最终回复处触发。该用例只做源码检查。
+- 48 个 Rust 文件通过本机 `rustfmt --check --edition 2024 --config skip_children=true`。按要求未在本地编译或做 Rust 类型检查，未运行测试或触发 CI。
+
+## rust-v0.172.0 历史记录
 
 2026-11-26 拉取上游最新正式 release：[`rust-v0.172.0`](https://github.com/openai/codex/releases/tag/rust-v0.172.0)（2026-11-24 发布）。源码基线：`3d86e43b075adeba2193ec5c22ac92f55afd82e6`。
 

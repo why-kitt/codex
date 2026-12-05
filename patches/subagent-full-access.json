@@ -1,6 +1,6 @@
 {
   "name": "subagent-full-access",
-  "description": "Opt-in [agents] inherit_full_access synchronizes root execution permissions to existing, new, and resumed subagents; rebased on rust-v0.172.0.",
+  "description": "Opt-in [agents] inherit_full_access synchronizes root execution permissions to existing, new, and resumed subagents.",
   "edits": [
     {
       "file": "codex-rs/config/src/config_toml.rs",

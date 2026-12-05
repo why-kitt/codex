@@ -7,6 +7,7 @@
 ```
 .github/workflows/build-windows-x64.yml   # 构建流水线（手动触发）
 patches/reconnect.json                    # 基础重连补丁
+patches/response-interval-compaction.json # 按已完成的模型回复数压缩上下文
 patches/runtime-console.json              # 进程内重连设置与 Windows 后台命令窗口修复
 patches/stateless-responses.json           # 轮换上游资源的中转站兼容模式
 patches/subagent-full-access.json          # 主对话 Full Access 权限同步
@@ -17,7 +18,7 @@ scripts/apply_patches.py                  # 补丁应用器（断言锚点唯一
 
 1. 把本目录内容推到你的私有仓库。
 2. GitHub → Actions → **Build patched Windows x64** → **Run workflow**。
-   - `tag` 留空 = 取 `openai/codex` 最新正式 release；本版已适配 `rust-v0.172.0`（2026-11-24 发布，源码 commit `3d86e43b075adeba2193ec5c22ac92f55afd82e6`）。指定这个 tag 可复现本版轻量检查；其他版本须重新核对锚点和接口。
+   - `tag` 留空时取 `openai/codex` 最新正式 release。本版已适配 2026-12-04 发布的 `rust-v0.174.0`，源码 commit 为 `2d42293d1d32079068f1e4ed8aa70fdbf146ec01`。指定此 tag 可复现本版检查。
    - `publish_release` 控制是否发 Release（只跑构建时取消勾选，省存储）。
 3. 产物：
    - **Artifact** `codex-windows-x64`（保留 7 天）：`codex-<tag>-windows-x64.zip`（完整包）+ `.patch`（打过的完整 diff）。
@@ -44,6 +45,20 @@ codex-resources/codex-windows-sandbox-setup.exe
 Windows CI 在依赖解析前启用 Git 长路径，并设置 `CARGO_NET_GIT_FETCH_WITH_CLI=true`，与上游 `setup-ci` 一致，支持检出新版 `rusty_v8` 的 Chromium/Rust 子模块。
 
 上游如果重构了锚点代码，`apply_patches.py` 会直接报锚点命中数不符并让构建失败（不会输出半打补丁的产物）。
+
+## 按固定轮数压缩上下文
+
+在 `config.toml` 顶层、任何 `[表名]` 之前设置：
+
+```toml
+model_auto_compact_response_interval = 10
+```
+
+这里的 `10` 表示模型每完成 10 次回复就触发一次上下文压缩。模型调用工具算一次回复，拿到工具结果后继续回答再算一次。一次回复里并行调用多个工具只计一次。失败的请求和压缩摘要本身都不计数。
+
+普通对话在工具续接前或最终回复结束时压缩。原有 token 阈值仍可提前触发；手动或自动压缩成功后，新的上下文窗口都从零计数。启用了上游 `token_budget` 的会话沿用其窗口重置方式，最终回复到达轮数时在下次采样前重置。
+
+省略配置或设为 `0` 即关闭，正整数启用。每个会话单独计数，恢复会话时接续上次已保存的进度。首次启用时，旧历史中未记录的回复不补算。
 
 ## `[reconnect]` 启动默认配置
 

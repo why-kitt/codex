@@ -1,6 +1,6 @@
 {
   "name": "runtime-console",
-  "description": "Process-only reconnect controls; Windows console fixes are supplied by upstream v0.172.0.",
+  "description": "Process-only reconnect controls; Windows console fixes are supplied by upstream.",
   "edits": [
     {
       "file": "codex-rs/config/src/lib.rs",

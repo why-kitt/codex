@@ -1,0 +1,282 @@
+{
+  "name": "response-interval-compaction",
+  "description": "Compact the active context after a configured number of completed model responses, including tool continuations. Restore the interval on replay.",
+  "edits": [
+    {
+      "file": "codex-rs/config/src/config_toml.rs",
+      "find": "    /// Token usage threshold triggering auto-compaction of conversation history.",
+      "replace": "    /// Compact after this many completed model responses, including tool continuations. Zero or omitted disables the interval.\n    pub model_auto_compact_response_interval: Option<u32>,\n\n    /// Token usage threshold triggering auto-compaction of conversation history.",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/config/mod.rs",
+      "find": "    /// Token usage threshold triggering auto-compaction of conversation history.",
+      "replace": "    /// Compact after this many completed model responses, including tool continuations. Zero or omitted disables the interval.\n    pub model_auto_compact_response_interval: u32,\n\n    /// Token usage threshold triggering auto-compaction of conversation history.",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/config/mod.rs",
+      "find": "            model_auto_compact_token_limit: cfg.model_auto_compact_token_limit,",
+      "replace": "            model_auto_compact_response_interval: cfg.model_auto_compact_response_interval.unwrap_or_default(),\n            model_auto_compact_token_limit: cfg.model_auto_compact_token_limit,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/config.schema.json",
+      "find": "    \"model_auto_compact_token_limit\": {",
+      "replace": "    \"model_auto_compact_response_interval\": {\n      \"description\": \"Compact after this many completed model responses, including tool continuations. Zero or omitted disables the interval.\",\n      \"format\": \"uint32\",\n      \"minimum\": 0.0,\n      \"type\": \"integer\"\n    },\n    \"model_auto_compact_token_limit\": {",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/thread-manager-sample/src/main.rs",
+      "find": "        model_post_turn_compact_threshold_percent: 0,",
+      "replace": "        model_auto_compact_response_interval: 0,\n        model_post_turn_compact_threshold_percent: 0,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/guardian/inference.rs",
+      "find": "        config.model_auto_compact_token_limit_scope = Default::default();",
+      "replace": "        config.model_auto_compact_token_limit_scope = Default::default();\n        config.model_auto_compact_response_interval = 0;",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/state/session.rs",
+      "find": "    auto_compact_window: AutoCompactWindow,",
+      "replace": "    auto_compact_window: AutoCompactWindow,\n    pub(crate) completed_model_responses: u32,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/state/session.rs",
+      "find": "            auto_compact_window: AutoCompactWindow::new_with_ids(auto_compact_window_ids),",
+      "replace": "            auto_compact_window: AutoCompactWindow::new_with_ids(auto_compact_window_ids),\n            completed_model_responses: 0,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/state/session.rs",
+      "find": "        ids: AutoCompactWindowIds,\n    ) {\n        self.auto_compact_window.restore(window_number, ids);",
+      "replace": "        ids: AutoCompactWindowIds,\n        completed_model_responses: u32,\n    ) {\n        self.completed_model_responses = completed_model_responses;\n        self.auto_compact_window.restore(window_number, ids);",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/state/session.rs",
+      "find": "    pub(crate) fn advance_auto_compact_window(&mut self) -> (u64, AutoCompactWindowIds) {\n        self.auto_compact_window",
+      "replace": "    pub(crate) fn advance_auto_compact_window(&mut self) -> (u64, AutoCompactWindowIds) {\n        self.completed_model_responses = 0;\n        self.auto_compact_window",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/session.rs",
+      "find": "                    /*window_number*/ 0,\n                    initial_auto_compact_window_ids,",
+      "replace": "                    /*window_number*/ 0,\n                    initial_auto_compact_window_ids,\n                    /*completed_model_responses*/ 0,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/mod.rs",
+      "find": "            world_state_baseline,\n            window_number,\n            first_window_id,",
+      "replace": "            world_state_baseline,\n            completed_model_responses,\n            window_number,\n            first_window_id,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/mod.rs",
+      "find": "                    previous_window_id,\n                    window_id,\n                },\n            );\n            state.set_previous_turn_settings",
+      "replace": "                    previous_window_id,\n                    window_id,\n                },\n                completed_model_responses,\n            );\n            state.set_previous_turn_settings",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/mod.rs",
+      "find": "    pub(crate) async fn send_event(&self, turn_context: &TurnContext, msg: EventMsg) {\n        crate::agent::turn_metrics::record_terminal_event",
+      "replace": "    pub(crate) async fn send_event(&self, turn_context: &TurnContext, msg: EventMsg) {\n        self.send_event_with_persistence(turn_context, msg, /*persist*/ true)\n            .await;\n    }\n\n    async fn send_event_with_persistence(\n        &self,\n        turn_context: &TurnContext,\n        msg: EventMsg,\n        persist: bool,\n    ) {\n        crate::agent::turn_metrics::record_terminal_event",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/mod.rs",
+      "find": "        Box::pin(self.send_event_raw_with_persistence(event, /*persist*/ true, metadata)).await;",
+      "replace": "        Box::pin(self.send_event_raw_with_persistence(event, persist, metadata)).await;",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/mod.rs",
+      "find": "        self.send_event(\n            turn_context,\n            EventMsg::RawResponseCompleted(RawResponseCompletedEvent {",
+      "replace": "        // Only ordinary sampling advances the interval. Compaction responses use the same event.\n        let count_response = sampling_settings.is_some()\n            && turn_context.config.model_auto_compact_response_interval > 0;\n        if count_response {\n            let mut state = self.state.lock().await;\n            state.completed_model_responses = state.completed_model_responses.saturating_add(1);\n        }\n        self.send_event_with_persistence(\n            turn_context,\n            EventMsg::RawResponseCompleted(RawResponseCompletedEvent {",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/mod.rs",
+      "find": "                usage_metadata: usage_metadata.cloned(),\n            }),\n        )",
+      "replace": "                usage_metadata: usage_metadata.cloned(),\n            }),\n            count_response,\n        )",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/rollout/src/policy.rs",
+      "find": "        EventMsg::TokenCount(_)\n        | EventMsg::ThreadGoalUpdated(_)",
+      "replace": "        // The producer requests persistence only for sampling with a configured interval.\n        EventMsg::RawResponseCompleted(_)\n        | EventMsg::TokenCount(_)\n        | EventMsg::ThreadGoalUpdated(_)",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/rollout/src/policy.rs",
+      "find": "        | EventMsg::RawResponseItem(_)\n        | EventMsg::RawResponseCompleted(_)",
+      "replace": "        | EventMsg::RawResponseItem(_)",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/analytics/src/facts.rs",
+      "find": "    ContextLimit,\n    ModelDownshift,",
+      "replace": "    ContextLimit,\n    ResponseInterval,\n    ModelDownshift,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/compact_model_fallback.rs",
+      "find": "        CompactionReason::ContextLimit => \"context_limit\",",
+      "replace": "        CompactionReason::ContextLimit => \"context_limit\",\n        CompactionReason::ResponseInterval => \"response_interval\",",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/turn.rs",
+      "find": "#[instrument(level = \"trace\", skip_all)]\nasync fn run_pre_sampling_compact(",
+      "replace": "async fn response_interval_reason(\n    sess: &Session,\n    turn_context: &TurnContext,\n) -> Option<CompactionReason> {\n    let interval = turn_context.config.model_auto_compact_response_interval;\n    (interval > 0 && sess.state.lock().await.completed_model_responses >= interval)\n        .then_some(CompactionReason::ResponseInterval)\n}\n\n#[instrument(level = \"trace\", skip_all)]\nasync fn run_pre_sampling_compact(",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/turn.rs",
+      "find": "    // Compact if the configured auto-compaction budget or usable context window is exhausted.\n    if token_status.token_limit_reached || candidate.is_some() {",
+      "replace": "    let interval_reason = response_interval_reason(sess, turn_context).await;\n    if interval_reason.is_some() || token_status.token_limit_reached || candidate.is_some() {",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/turn.rs",
+      "find": "            client_session,\n            CompactionReason::ContextLimit,\n            CompactionPhase::PreTurn,",
+      "replace": "            client_session,\n            interval_reason.unwrap_or(CompactionReason::ContextLimit),\n            CompactionPhase::PreTurn,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/turn.rs",
+      "find": "                let token_limit_reached = token_status.token_limit_reached;",
+      "replace": "                let token_limit_reached = token_status.token_limit_reached;\n                let mut interval_reason = response_interval_reason(&sess, &turn_context).await;",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/turn.rs",
+      "find": "                        && (token_limit_reached || candidate.is_some()));",
+      "replace": "                        && (interval_reason.is_some()\n                            || token_limit_reached\n                            || candidate.is_some()));",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/turn.rs",
+      "find": "                        CompactionReason::ContextLimit,\n                        CompactionPhase::MidTurn,\n                        candidate,",
+      "replace": "                        interval_reason.unwrap_or(CompactionReason::ContextLimit),\n                        CompactionPhase::MidTurn,\n                        candidate,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/turn.rs",
+      "find": "                        Ok(_) => {}\n                        Err(err) => {\n                            if crate::tasks::ends_turn_as_interrupted(&err) {",
+      "replace": "                        Ok(true) => interval_reason = None,\n                        Ok(false) => {}\n                        Err(err) => {\n                            if crate::tasks::ends_turn_as_interrupted(&err) {",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/turn.rs",
+      "find": "                            build_hook_prompt_message(&stop_outcome.continuation_fragments)\n                        {\n                            sess.record_response_item_and_emit_turn_item(",
+      "replace": "                            build_hook_prompt_message(&stop_outcome.continuation_fragments)\n                        {\n                            if auto_compaction_enabled && let Some(reason) = interval_reason {\n                                let candidate =\n                                    super::async_compaction::take_ready(&sess, &turn_context).await;\n                                let installed = run_auto_compact(\n                                    &sess,\n                                    Arc::clone(&step_context),\n                                    Arc::clone(&step_context),\n                                    &mut client_session,\n                                    reason,\n                                    CompactionPhase::MidTurn,\n                                    candidate,\n                                )\n                                .await?;\n                                if installed\n                                    && run_pending_session_start_hooks(\n                                        &sess,\n                                        &turn_context,\n                                        &cancellation_token,\n                                    )\n                                    .await\n                                {\n                                    return Ok(None);\n                                }\n                            }\n                            sess.record_response_item_and_emit_turn_item(",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/turn.rs",
+      "find": "                        && config.model_post_turn_compact_threshold_percent > 0",
+      "replace": "                        && (interval_reason.is_some()\n                            || config.model_post_turn_compact_threshold_percent > 0)",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/turn.rs",
+      "find": "                        let foreground_due = token_status.turn_end_compaction_threshold_reached;",
+      "replace": "                        let foreground_due = interval_reason.is_some()\n                            || token_status.turn_end_compaction_threshold_reached;",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/turn.rs",
+      "find": "                                CompactionReason::ContextLimit,\n                                CompactionPhase::PostTurn,",
+      "replace": "                                interval_reason.unwrap_or(CompactionReason::ContextLimit),\n                                CompactionPhase::PostTurn,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "    pub(super) window_number: u64,",
+      "replace": "    pub(super) window_number: u64,\n    pub(super) completed_model_responses: u32,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "    world_state_replay: Vec<&'a RolloutItem>,",
+      "replace": "    window_replay: Vec<&'a RolloutItem>,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "    world_state_replay: &mut Vec<&'a RolloutItem>,",
+      "replace": "    window_replay: &mut Vec<&'a RolloutItem>,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "            .world_state_replay\n            .iter()",
+      "replace": "            .window_replay\n            .iter()",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "    world_state_replay.extend(active_segment.world_state_replay);",
+      "replace": "    window_replay.extend(active_segment.window_replay);",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "        let mut world_state_replay = Vec::new();",
+      "replace": "        let mut window_replay = Vec::new();",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "                    active_segment.world_state_replay.push(item);\n                    if active_segment.window.is_none()",
+      "replace": "                    active_segment.window_replay.push(item);\n                    if active_segment.window.is_none()",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "                            &mut world_state_replay,\n                            &mut window,",
+      "replace": "                            &mut window_replay,\n                            &mut window,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "\n                &mut world_state_replay,\n                &mut window,",
+      "replace": "\n                &mut window_replay,\n                &mut window,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "                RolloutItem::WorldState(_) => {\n                    let active_segment =\n                        active_segment.get_or_insert_with(ActiveReplaySegment::default);\n                    active_segment.world_state_replay.push(item);",
+      "replace": "                RolloutItem::WorldState(_)\n                | RolloutItem::EventMsg {\n                    event: EventMsg::RawResponseCompleted(_),\n                    ..\n                } => {\n                    let active_segment =\n                        active_segment.get_or_insert_with(ActiveReplaySegment::default);\n                    active_segment.window_replay.push(item);",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "        // Replay the collected world-state records chronologically so compaction resets and merge\n        // patches keep their original meaning.\n        world_state_replay.reverse();\n        let mut world_state_baseline: Option<WorldStateSnapshot> = None;\n        for item in world_state_replay {\n            match item {\n                RolloutItem::Compacted(_) => world_state_baseline = None,",
+      "replace": "        // Apply only surviving segments, in order. Each installed compaction starts a new window.\n        window_replay.reverse();\n        let mut completed_model_responses = 0u32;\n        let mut world_state_baseline: Option<WorldStateSnapshot> = None;\n        for item in window_replay {\n            match item {\n                RolloutItem::Compacted(_) => {\n                    world_state_baseline = None;\n                    completed_model_responses = 0;\n                }\n                RolloutItem::EventMsg {\n                    event: EventMsg::RawResponseCompleted(_),\n                    ..\n                } => completed_model_responses = completed_model_responses.saturating_add(1),",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "unreachable!(\"only world-state replay items are collected\")",
+      "replace": "unreachable!(\"only window replay items are collected\")",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
+      "find": "            window_number: window.number,",
+      "replace": "            window_number: window.number,\n            completed_model_responses,",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/tests/suite/compact.rs",
+      "find": "#[tokio::test(flavor = \"multi_thread\", worker_threads = 2)]\nasync fn multiple_auto_compact_per_task_runs_after_token_limit_hit() {",
+      "replace": "#[tokio::test(flavor = \"multi_thread\", worker_threads = 2)]\nasync fn response_interval_survives_resume_and_counts_tool_continuations() -> Result<()> {\n    skip_if_no_network!(Ok(()));\n    let server = start_mock_server().await;\n    let provider = local_compaction_provider(&server);\n    let builder = || {\n        let provider = provider.clone();\n        test_codex().with_config(move |config| {\n            config.model_provider = provider;\n            config.model_auto_compact_response_interval = 2;\n            config.model_post_turn_compact_threshold_percent = 0;\n            set_test_compact_prompt(config);\n        })\n    };\n    let reply = |id: &str, text: &str| sse(vec![ev_assistant_message(id, text), ev_completed(id)]);\n    let requests = mount_sse_sequence(\n        &server,\n        vec![\n            reply(\"r1\", \"first answer\"),\n            sse(vec![\n                ev_function_call(\"call1\", \"unsupported_tool\", \"{}\"),\n                json!({\"type\": \"response.completed\", \"response\": {\"id\": \"r2\"}}),\n            ]),\n            reply(\"summary1\", \"first summary\"),\n            reply(\"r3\", \"tool follow-up\"),\n            reply(\"r4\", \"last answer\"),\n            reply(\"summary2\", \"second summary\"),\n        ],\n    )\n    .await;\n    let first = builder().build(&server).await?;\n    first.submit_turn(\"first turn\").await?;\n    assert_eq!(requests.requests().len(), 1);\n    let resumed = builder().restart(&server, &first).await?;\n    resumed.submit_turn(\"use a tool\").await?;\n    assert_eq!(requests.requests().len(), 4);\n    resumed.submit_turn(\"last turn\").await?;\n    let recorded = requests.requests();\n    assert_eq!(recorded.len(), 6);\n    let compact_requests: Vec<_> = recorded\n        .iter()\n        .enumerate()\n        .filter(|(_, req)| body_contains_text(&req.body_json().to_string(), SUMMARIZATION_PROMPT))\n        .map(|(index, _)| index)\n        .collect();\n    assert_eq!(compact_requests, vec![2, 5]);\n    Ok(())\n}\n\n#[tokio::test(flavor = \"multi_thread\", worker_threads = 2)]\nasync fn multiple_auto_compact_per_task_runs_after_token_limit_hit() {",
+      "expect": 1
+    }
+  ]
+}
