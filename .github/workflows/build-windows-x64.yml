@@ -330,6 +330,12 @@ jobs:
           Overrides apply until CLI exit without changing config.toml. Explicit retry limits also bound
           failed network connections. Windows background console fixes are supplied by upstream.
 
+          Adds parameterless /reconnect-auto to toggle retries for transient upstream 408/429/5xx and capacity
+          failures that would otherwise stop without retry advice. Existing timing and retry
+          limits apply; authentication, quota, input errors and cancellation keep upstream behavior.
+          Each invocation toggles the force switch and displays its new on/off state.
+          The switch is kept only in this CLI process and resets when it exits.
+
           Set model_auto_compact_response_interval to a positive integer to compact after that
           many completed model responses, including tool continuations. Zero or omitted disables it.
 

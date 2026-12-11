@@ -1,0 +1,83 @@
+{
+  "name": "upstream-force-retry",
+  "description": "Process-only /reconnect-auto toggles normal bounded retries for transient upstream errors that would otherwise stop immediately.",
+  "edits": [
+    {
+      "file": "codex-rs/protocol/src/error.rs",
+      "find": "    fn retry_policy(&self) -> RetryPolicy {\n",
+      "replace": "    /// Allow transient upstream failures to use normal backoff when explicitly requested.\n    ///\n    /// The caller still owns the retry budget. Input, authentication, quota, policy and\n    /// cancellation errors retain their existing classification.\n    pub fn retry_delay_with_upstream_override(\n        &self,\n        retry_count: u64,\n        force_upstream_retry: bool,\n    ) -> Option<Duration> {\n        let ordinary_delay = self.retry_delay(retry_count);\n        if ordinary_delay.is_some() || !force_upstream_retry {\n            return ordinary_delay;\n        }\n        let transient_upstream = match self.details() {\n            CodexErrorDetails::RetryLimit(limit) => {\n                limit.status == StatusCode::TOO_MANY_REQUESTS\n                    || limit.status == StatusCode::REQUEST_TIMEOUT\n                    || limit.status.is_server_error()\n            }\n            CodexErrorDetails::ServerOverloaded\n            | CodexErrorDetails::PolicyCapacityUnavailable\n            | CodexErrorDetails::FlexUnavailable => true,\n            _ => false,\n        };\n        transient_upstream.then(|| {\n            self.server_retry_delay()\n                .unwrap_or_else(|| backoff(retry_count))\n        })\n    }\n\n    fn retry_policy(&self) -> RetryPolicy {\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/protocol/src/error.rs",
+      "find": "#[cfg(test)]\n#[path = \"error_tests.rs\"]\nmod tests;\n",
+      "replace": "#[cfg(test)]\n#[path = \"error_tests.rs\"]\nmod tests;\n\n#[cfg(test)]\n#[path = \"force_upstream_retry_tests.rs\"]\nmod force_upstream_retry_tests;\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/protocol/src/force_upstream_retry_tests.rs",
+      "create": true,
+      "replace": "use super::*;\n\nfn upstream_status(status: StatusCode) -> CodexErr {\n    CodexErr::RetryLimit(RetryLimitReachedError {\n        status,\n        request_id: None,\n    })\n}\n\n#[test]\nfn terminal_429_uses_backoff_only_when_force_is_enabled() {\n    let error = upstream_status(StatusCode::TOO_MANY_REQUESTS);\n    assert!(error.retry_delay_with_upstream_override(1, false).is_none());\n    assert!(\n        error\n            .retry_delay_with_upstream_override(1, true)\n            .is_some_and(|delay| delay > Duration::ZERO)\n    );\n}\n\n#[test]\nfn force_retries_transient_http_failures_but_preserves_other_statuses() {\n    for status in [\n        StatusCode::REQUEST_TIMEOUT,\n        StatusCode::INTERNAL_SERVER_ERROR,\n        StatusCode::BAD_GATEWAY,\n        StatusCode::SERVICE_UNAVAILABLE,\n    ] {\n        assert!(\n            upstream_status(status)\n                .retry_delay_with_upstream_override(1, true)\n                .is_some()\n        );\n    }\n    for status in [\n        StatusCode::BAD_REQUEST,\n        StatusCode::UNAUTHORIZED,\n        StatusCode::FORBIDDEN,\n        StatusCode::NOT_FOUND,\n    ] {\n        assert!(\n            upstream_status(status)\n                .retry_delay_with_upstream_override(1, true)\n                .is_none()\n        );\n    }\n}\n\n#[test]\nfn force_retries_transient_capacity_failures_without_server_advice() {\n    for details in [\n        CodexErrorDetails::ServerOverloaded,\n        CodexErrorDetails::PolicyCapacityUnavailable,\n        CodexErrorDetails::FlexUnavailable,\n    ] {\n        let error: CodexErr = details.into();\n        assert!(error.retry_delay_with_upstream_override(1, false).is_none());\n        assert!(error.retry_delay_with_upstream_override(1, true).is_some());\n    }\n}\n\n#[test]\nfn force_keeps_input_quota_and_cancellation_errors_terminal() {\n    for error in [\n        CodexErr::InvalidRequest(\"invalid request\".to_string()),\n        CodexErr::QuotaExceeded,\n        CodexErr::UsageNotIncluded,\n        CodexErr::ContextWindowExceeded,\n        CodexErr::TurnAborted,\n        CodexErr::Interrupted,\n        CodexErr::SessionBudgetExceeded,\n    ] {\n        assert!(error.retry_delay_with_upstream_override(1, true).is_none());\n    }\n}\n\n#[test]\nfn ordinary_timeout_retries_remain_available_with_force_disabled() {\n    assert!(\n        CodexErr::RequestTimeout\n            .retry_delay_with_upstream_override(1, false)\n            .is_some()\n    );\n    assert!(\n        CodexErr::RequestTimeout\n            .retry_delay_with_upstream_override(1, true)\n            .is_some()\n    );\n}\n"
+    },
+    {
+      "file": "codex-rs/config/src/lib.rs",
+      "find": "pub use reconnect_runtime::effective_reconnect_config;\npub use reconnect_runtime::reconnect_retry_budget;\npub use reconnect_runtime::set_reconnect_override;\n",
+      "replace": "pub use reconnect_runtime::effective_reconnect_config;\npub use reconnect_runtime::force_upstream_retry_enabled;\npub use reconnect_runtime::reconnect_retry_budget;\npub use reconnect_runtime::set_reconnect_override;\npub use reconnect_runtime::toggle_force_upstream_retry;\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/config/src/reconnect_runtime.rs",
+      "find": "use std::sync::RwLock;\n\nstatic OVERRIDE: RwLock<Option<ReconnectConfigToml>> = RwLock::new(None);\n",
+      "replace": "use std::sync::RwLock;\nuse std::sync::atomic::AtomicBool;\nuse std::sync::atomic::Ordering;\n\nstatic OVERRIDE: RwLock<Option<ReconnectConfigToml>> = RwLock::new(None);\nstatic FORCE_UPSTREAM_RETRY: AtomicBool = AtomicBool::new(false);\n\n/// True only after an interactive override in this CLI process.\npub fn force_upstream_retry_enabled() -> bool {\n    FORCE_UPSTREAM_RETRY.load(Ordering::Relaxed)\n}\n\n/// Toggle transient upstream retries and return the new process-local state.\npub fn toggle_force_upstream_retry() -> bool {\n    !FORCE_UPSTREAM_RETRY.fetch_xor(true, Ordering::Relaxed)\n}\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/config/src/reconnect_runtime.rs",
+      "find": "pub fn reconnect_retry_budget(defaults: ReconnectConfigToml, provider_budget: u64) -> u64 {\n    effective_reconnect_config(defaults)\n        .max_retries\n        .unwrap_or(provider_budget)\n        .min(10_000)\n}\n",
+      "replace": "pub fn reconnect_retry_budget(defaults: ReconnectConfigToml, provider_budget: u64) -> u64 {\n    effective_reconnect_config(defaults)\n        .max_retries\n        .unwrap_or(provider_budget)\n        .min(10_000)\n}\n\n#[cfg(test)]\nmod tests {\n    use super::force_upstream_retry_enabled;\n    use super::toggle_force_upstream_retry;\n\n    #[test]\n    fn force_upstream_retry_toggles_and_returns_the_new_state() {\n        let initial = force_upstream_retry_enabled();\n        assert_eq!(toggle_force_upstream_retry(), !initial);\n        assert_eq!(force_upstream_retry_enabled(), !initial);\n        assert_eq!(toggle_force_upstream_retry(), initial);\n        assert_eq!(force_upstream_retry_enabled(), initial);\n    }\n}\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/responses_retry.rs",
+      "find": "    let Some(delay) = err.retry_delay(retry_count) else {\n        return Err(err);\n    };\n",
+      "replace": "    let Some(delay) = err.retry_delay_with_upstream_override(\n        retry_count,\n        codex_config::force_upstream_retry_enabled(),\n    ) else {\n        return Err(err);\n    };\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/tui/src/app_event.rs",
+      "find": "    /// Apply reconnect overrides for this process without writing configuration.\n    SetReconnectConfig {\n",
+      "replace": "    /// Toggle transient upstream retry classification in this process.\n    ToggleForceUpstreamRetry,\n\n    /// Apply reconnect overrides for this process without writing configuration.\n    SetReconnectConfig {\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/tui/src/app/event_dispatch.rs",
+      "find": "            AppEvent::SetReconnectConfig { applied, summary } => {\n",
+      "replace": "            AppEvent::ToggleForceUpstreamRetry => {\n                if matches!(self.app_server_target, AppServerTarget::Embedded) {\n                    let enabled = codex_config::toggle_force_upstream_retry();\n                    let state = if enabled { \"on\" } else { \"off\" };\n                    self.chat_widget.add_info_message(\n                        format!(\"Upstream force retry: {state}; active until CLI exit\"),\n                        /*hint*/ None,\n                    );\n                } else {\n                    self.chat_widget.add_error_message(\n                        \"/reconnect-auto requires a local session started with --no-daemon.\"\n                            .to_string(),\n                    );\n                }\n            }\n            AppEvent::SetReconnectConfig { applied, summary } => {\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/tui/src/chatwidget/reconnect_command.rs",
+      "find": "            \"Reconnect settings: {}\",\n            reconnect_status_summary(&codex_config::effective_reconnect_config(\n                self.config.reconnect\n            ))\n",
+      "replace": "            \"Reconnect settings: {}, force_upstream_retry={}\",\n            reconnect_status_summary(&codex_config::effective_reconnect_config(\n                self.config.reconnect\n            )),\n            if codex_config::force_upstream_retry_enabled() {\n                \"on\"\n            } else {\n                \"off\"\n            }\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/tui/src/chatwidget/tests/reconnect_command_tests.rs",
+      "find": "        \"default 3000\",\n",
+      "replace": "        \"default 3000\",\n        \"force\",\n        \"force on\",\n        \"force off\",\n        \"force true\",\n        \"force on extra\",\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/tui/src/chatwidget/tests/reconnect_command_tests.rs",
+      "find": "#[tokio::test]\nasync fn reconnect_command_without_arguments_reports_current_settings() {\n    let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;\n\n    chat.dispatch_command(SlashCommand::Reconnect);\n\n    let rendered = match rx.try_recv() {\n        Ok(AppEvent::InsertHistoryCell(cell)) => {\n            lines_to_single_string(&cell.display_lines(/*width*/ 80))\n        }\n        other => panic!(\"expected reconnect settings output, got {other:?}\"),\n    };\n    insta::assert_snapshot!(rendered, @\"• Reconnect settings: mode=default (exponential backoff), max_retries=provider default Usage: /reconnect [default | fixed <interval_ms> | retries <max_retries|default>]\");\n}\n",
+      "replace": "#[tokio::test]\nasync fn reconnect_command_without_arguments_reports_current_settings() {\n    let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;\n    chat.dispatch_command(SlashCommand::Reconnect);\n    let rendered = match rx.try_recv() {\n        Ok(AppEvent::InsertHistoryCell(cell)) => {\n            lines_to_single_string(&cell.display_lines(/*width*/ 80))\n        }\n        other => panic!(\"expected reconnect settings output, got {other:?}\"),\n    };\n    assert!(rendered.contains(\"Reconnect settings:\"));\n    assert!(rendered.contains(\"force_upstream_retry=off\"));\n    assert!(rendered.contains(\"Usage: /reconnect\"));\n    assert!(!rendered.contains(\"force <on|off>\"));\n}\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/tui/src/chatwidget/tests/reconnect_command_tests.rs",
+      "find": "#[tokio::test]\nasync fn reconnect_command_rejects_unknown_arguments() {\n",
+      "replace": "#[test]\nfn reconnect_auto_command_has_no_arguments_and_is_available_during_work() {\n    use std::str::FromStr;\n\n    let command = SlashCommand::ReconnectAuto;\n    assert_eq!(command.command(), \"reconnect-auto\");\n    assert_eq!(SlashCommand::from_str(\"reconnect-auto\"), Ok(command));\n    assert!(!command.supports_inline_args());\n    assert!(command.available_during_task());\n    assert!(command.available_in_side_conversation());\n    assert!(command.available_when_thread_unavailable());\n}\n\n#[tokio::test]\nasync fn reconnect_auto_command_queues_a_toggle_on_each_dispatch() {\n    let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;\n\n    for (running, side) in [(false, false), (true, false), (false, true)] {\n        chat.turn_lifecycle.agent_turn_running = running;\n        chat.active_side_conversation = side;\n        chat.dispatch_command(SlashCommand::ReconnectAuto);\n        assert!(matches!(\n            rx.try_recv(),\n            Ok(AppEvent::ToggleForceUpstreamRetry)\n        ));\n    }\n}\n\n#[tokio::test]\nasync fn queued_reconnect_auto_command_continues_without_starting_a_turn() {\n    let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;\n\n    let drain = chat.submit_queued_slash_prompt(UserMessage::from(\"/reconnect-auto\").into());\n    assert!(matches!(drain, QueueDrain::Continue));\n    assert!(matches!(\n        rx.try_recv(),\n        Ok(AppEvent::ToggleForceUpstreamRetry)\n    ));\n}\n\n#[tokio::test]\nasync fn reconnect_command_rejects_unknown_arguments() {\n",
+      "expect": 1
+    }
+  ]
+}

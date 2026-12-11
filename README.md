@@ -11,6 +11,7 @@ patches/response-interval-compaction.json # 按已完成的模型回复数压缩
 patches/runtime-console.json              # 进程内重连设置与 Windows 后台命令窗口修复
 patches/stateless-responses.json           # 轮换上游资源的中转站兼容模式
 patches/subagent-full-access.json          # 主对话 Full Access 权限同步
+patches/upstream-force-retry.json          # 进程内强制重试临时上游错误
 scripts/apply_patches.py                  # 补丁应用器（断言锚点唯一命中；支持新建文件）
 ```
 
@@ -18,7 +19,7 @@ scripts/apply_patches.py                  # 补丁应用器（断言锚点唯一
 
 1. 把本目录内容推到你的私有仓库。
 2. GitHub → Actions → **Build patched Windows x64** → **Run workflow**。
-   - `tag` 留空时取 `openai/codex` 最新正式 release。本版已适配 2026-12-04 发布的 `rust-v0.174.0`，源码 commit 为 `2d42293d1d32079068f1e4ed8aa70fdbf146ec01`。指定此 tag 可复现本版检查。
+   - `tag` 留空时取 `openai/codex` 最新正式 release。本版已适配 2026-12-11 发布的 `rust-v0.177.1`，源码 commit 为 `68bee04c62461278e97c4b88a9b04770aaa8539b`。指定此 tag 可复现本版检查。
    - `publish_release` 控制是否发 Release（只跑构建时取消勾选，省存储）。
 3. 产物：
    - **Artifact** `codex-windows-x64`（保留 7 天）：`codex-<tag>-windows-x64.zip`（完整包）+ `.patch`（打过的完整 diff）。
@@ -75,7 +76,7 @@ max_retries = 5000    # 可选：覆盖 stream_max_retries（默认 5，原硬�
 - `max_retries` 之所以需要单独一个开关：`openai` 是保留的 provider id，不能用 `[model_providers.openai]` 设置 `stream_max_retries`。
 - 不配置 `[reconnect]` 时重试策略沿用上游默认；本地会话仍默认使用进程内后端。
 
-## `/reconnect` 命令（TUI 内动态调整）
+## `/reconnect` 与 `/reconnect-auto` 命令（TUI 内动态调整）
 
 启动时读取配置作为默认值。TUI 的 `/reconnect` **只覆盖当前 CLI 进程的内存设置**，不写入 `config.toml`；普通请求在下一次决定是否重试时采用新设置，已经开始的等待不被中断。覆盖持续到进程退出，新进程重新读取配置默认值。
 
@@ -85,15 +86,22 @@ max_retries = 5000    # 可选：覆盖 stream_max_retries（默认 5，原硬�
 /reconnect fixed 3000           # 本进程固定 3 秒重连间隔
 /reconnect retries 5000         # 本进程覆盖重试次数为 5000
 /reconnect retries default      # 本进程使用 provider 重试次数
+/reconnect-auto                 # 切换本进程的强制自动重试，并提示开启/关闭状态
 ```
 
-- 无参 `/reconnect` 回显：`Reconnect settings: mode=fixed every 3000ms, max_retries=provider default`。
+- 无参 `/reconnect` 回显：`Reconnect settings: mode=fixed every 3000ms, max_retries=provider default, force_upstream_retry=off`。
 - 修改成功后回显 `Reconnect settings updated: ...; active until this process exits; config.toml unchanged`。
 - 参数非法时回显 `Usage: /reconnect [default | fixed <interval_ms> | retries <max_retries|default>]`，不改变运行参数，也不写配置。
 - 显式设置重试次数时，网络连接失败也遵循该上限；不设上限时保留上游的网络恢复重试策略。
-- 重试次数接受 1–10000；远程压缩仍保留上游独立的重试上限。
+- 重试次数接受 1–10000；前台压缩与普通请求共享重试设置，后台远程压缩保留上游最多 2 次重试的上限。
 - 命令在任务运行中、side conversation、queued（排队）场景下均可用，行为与 `/status` 一致。
 - `fixed` 要求 `interval_ms > 0`；配置层加载时会校验，`/reconnect fixed 0` 直接被解析层拒绝。
+
+强制自动重试默认关闭。`/reconnect-auto` 不带参数，每次输入切换一次：首次开启，再次输入关闭。切换后显示 `Upstream force retry: on|off; active until CLI exit` 提示。
+
+开启后，部分直接返回的 HTTP 408、429、5xx，以及暂时容量不足，在缺少服务端重试时间时也进入现有重试规则。已有重试规则、`fixed` 间隔和次数上限继续生效；次数耗尽仍结束本轮。认证失败、额度耗尽、配置和输入错误、手动取消保留原有处理。
+
+该开关只保存在当前 CLI 进程的内存中，关闭 CLI 后自动失效；不会写入配置或会话历史。`/reconnect` 会显示 `force_upstream_retry=on|off`。开关在下一次错误重试判定时生效，已开始的等待沿用当时的设置。
 
 ## Windows 命令窗口
 

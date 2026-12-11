@@ -26,33 +26,27 @@
       "expect": 1
     },
     {
-      "file": "codex-rs/core/src/compact.rs",
-      "find": "    let max_retries = turn_context.provider.info().stream_max_retries();\n",
-      "replace": "    let max_retries = codex_config::reconnect_retry_budget(\n        turn_context.config.reconnect,\n        turn_context.provider.info().stream_max_retries(),\n    );\n",
-      "expect": 1
-    },
-    {
-      "file": "codex-rs/core/src/compact_remote_v2.rs",
-      "find": "    let max_retries = turn_context\n        .provider\n        .info()\n        .stream_max_retries()\n        .min(MAX_REMOTE_COMPACTION_V2_STREAM_RETRIES);\n",
-      "replace": "    let max_retries = codex_config::reconnect_retry_budget(\n        turn_context.config.reconnect,\n        turn_context.provider.info().stream_max_retries(),\n    )\n    .min(MAX_REMOTE_COMPACTION_V2_STREAM_RETRIES);\n",
-      "expect": 1
-    },
-    {
       "file": "codex-rs/core/src/responses_retry.rs",
       "find": "    let Some(delay) = err.retry_delay(retry_count) else {\n        return Err(err);\n    };\n    let fixed_delay = fixed_reconnect_delay(&turn_context.config.reconnect);\n    if let (Some(fixed), Some(server)) = (fixed_delay, err.server_retry_delay())\n        && server > fixed\n    {\n",
-      "replace": "    let Some(delay) = err.retry_delay(retry_count) else {\n        return Err(err);\n    };\n    let reconnect = codex_config::effective_reconnect_config(turn_context.config.reconnect);\n    let max_retries = match request {\n        ResponsesStreamRequest::Sampling => {\n            codex_config::reconnect_retry_budget(turn_context.config.reconnect, max_retries)\n        }\n        // Keep the dedicated remote-compaction cap.\n        ResponsesStreamRequest::RemoteCompactionV2 => max_retries,\n    };\n    let fixed_delay = fixed_reconnect_delay(&reconnect);\n    if let (Some(fixed), Some(server)) = (fixed_delay, err.server_retry_delay())\n        && server > fixed\n    {\n",
+      "replace": "    let Some(delay) = err.retry_delay(retry_count) else {\n        return Err(err);\n    };\n    let reconnect = codex_config::effective_reconnect_config(turn_context.config.reconnect);\n    let fixed_delay = fixed_reconnect_delay(&reconnect);\n    if let (Some(fixed), Some(server)) = (fixed_delay, err.server_retry_delay())\n        && server > fixed\n    {\n",
       "expect": 1
     },
     {
       "file": "codex-rs/core/src/responses_retry.rs",
-      "find": "        .config\n        .features\n        .enabled(Feature::UnboundedConnectionRetries)\n        && matches!(request, ResponsesStreamRequest::Sampling)\n        && matches!(err.details(), CodexErrorDetails::ConnectionFailed(_))\n        && !turn_context.session_source.is_internal()\n",
-      "replace": "        .config\n        .features\n        .enabled(Feature::UnboundedConnectionRetries)\n        && reconnect.max_retries.is_none()\n        && matches!(request, ResponsesStreamRequest::Sampling)\n        && matches!(err.details(), CodexErrorDetails::ConnectionFailed(_))\n        && !turn_context.session_source.is_internal()\n",
+      "find": "        .config\n        .features\n        .enabled(Feature::UnboundedConnectionRetries)\n        && !post_turn\n        && matches!(err.details(), CodexErrorDetails::ConnectionFailed(_))\n        && !turn_context.session_source.is_internal()\n",
+      "replace": "        .config\n        .features\n        .enabled(Feature::UnboundedConnectionRetries)\n        && reconnect.max_retries.is_none()\n        && !post_turn\n        && matches!(err.details(), CodexErrorDetails::ConnectionFailed(_))\n        && !turn_context.session_source.is_internal()\n",
       "expect": 1
     },
     {
       "file": "codex-rs/core/tests/suite/mod.rs",
       "find": "mod realtime_sideband_endpoint;\nmod realtime_system_proxy;\nmod reasoning_effort_override;\nmod remote_env;\nmod remote_models;\nmod request_compression;\n",
       "replace": "mod realtime_sideband_endpoint;\nmod realtime_system_proxy;\nmod reasoning_effort_override;\nmod reconnect_runtime;\nmod remote_env;\nmod remote_models;\nmod request_compression;\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/responses_retry.rs",
+      "find": "    let mut max_retries = turn_context.provider.info().stream_max_retries();\n",
+      "replace": "    let mut max_retries = codex_config::reconnect_retry_budget(\n        turn_context.config.reconnect,\n        turn_context.provider.info().stream_max_retries(),\n    );\n",
       "expect": 1
     },
     {

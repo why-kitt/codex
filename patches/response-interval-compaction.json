@@ -88,8 +88,14 @@
     },
     {
       "file": "codex-rs/core/src/session/mod.rs",
-      "find": "        Box::pin(self.send_event_raw_with_persistence(event, /*persist*/ true, metadata)).await;",
-      "replace": "        Box::pin(self.send_event_raw_with_persistence(event, persist, metadata)).await;",
+      "find": "            let observation = Box::pin(self.send_event_raw_with_persistence(\n                event,\n                /*persist*/ true,\n                metadata,\n",
+      "replace": "            let observation = Box::pin(self.send_event_raw_with_persistence(\n                event,\n                persist,\n                metadata,\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/mod.rs",
+      "find": "            Box::pin(self.send_event_raw_with_persistence(\n                event,\n                /*persist*/ true,\n                metadata,\n                || (),\n            ))\n            .await;\n",
+      "replace": "            Box::pin(self.send_event_raw_with_persistence(event, persist, metadata, || ())).await;\n",
       "expect": 1
     },
     {
@@ -106,14 +112,8 @@
     },
     {
       "file": "codex-rs/rollout/src/policy.rs",
-      "find": "        EventMsg::TokenCount(_)\n        | EventMsg::ThreadGoalUpdated(_)",
-      "replace": "        // The producer requests persistence only for sampling with a configured interval.\n        EventMsg::RawResponseCompleted(_)\n        | EventMsg::TokenCount(_)\n        | EventMsg::ThreadGoalUpdated(_)",
-      "expect": 1
-    },
-    {
-      "file": "codex-rs/rollout/src/policy.rs",
-      "find": "        | EventMsg::RawResponseItem(_)\n        | EventMsg::RawResponseCompleted(_)",
-      "replace": "        | EventMsg::RawResponseItem(_)",
+      "find": "        EventMsg::RawResponseCompleted(event) => {\n            event.guardian.is_some().then_some(Cow::Borrowed(ev))\n        }\n",
+      "replace": "        // Guardian producers persist their events; sampling requests persistence only\n        // when response-interval compaction is enabled.\n        EventMsg::RawResponseCompleted(_) => Some(Cow::Borrowed(ev)),\n",
       "expect": 1
     },
     {
@@ -251,7 +251,7 @@
     {
       "file": "codex-rs/core/src/session/rollout_reconstruction.rs",
       "find": "                RolloutItem::WorldState(_) => {\n                    let active_segment =\n                        active_segment.get_or_insert_with(ActiveReplaySegment::default);\n                    active_segment.world_state_replay.push(item);",
-      "replace": "                RolloutItem::WorldState(_)\n                | RolloutItem::EventMsg {\n                    event: EventMsg::RawResponseCompleted(_),\n                    ..\n                } => {\n                    let active_segment =\n                        active_segment.get_or_insert_with(ActiveReplaySegment::default);\n                    active_segment.window_replay.push(item);",
+      "replace": "                RolloutItem::WorldState(_) => {\n                    let active_segment =\n                        active_segment.get_or_insert_with(ActiveReplaySegment::default);\n                    active_segment.window_replay.push(item);\n                }\n                RolloutItem::EventMsg {\n                    event: EventMsg::RawResponseCompleted(event),\n                    ..\n                } if event.guardian.is_none() => {\n                    let active_segment =\n                        active_segment.get_or_insert_with(ActiveReplaySegment::default);\n                    active_segment.window_replay.push(item);",
       "expect": 1
     },
     {

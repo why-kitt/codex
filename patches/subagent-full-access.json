@@ -56,51 +56,27 @@
       "expect": 1
     },
     {
-      "file": "codex-rs/core/src/config/config_tests.rs",
+      "file": "codex-rs/core/src/config/agent_config_tests.rs",
       "find": "    let missing_path = codex_home.path().join(\"agents\").join(\"researcher.toml\");\n    let cfg = ConfigToml {\n        agents: Some(AgentsToml {\n            enabled: None,\n            max_concurrent_threads_per_session: None,\n            max_depth: None,\n",
       "replace": "    let missing_path = codex_home.path().join(\"agents\").join(\"researcher.toml\");\n    let cfg = ConfigToml {\n        agents: Some(AgentsToml {\n            inherit_full_access: None,\n            enabled: None,\n            max_concurrent_threads_per_session: None,\n            max_depth: None,\n",
       "expect": 1
     },
     {
-      "file": "codex-rs/core/src/config/config_tests.rs",
+      "file": "codex-rs/core/src/config/agent_config_tests.rs",
       "find": "    let codex_home = TempDir::new()?;\n    let cfg = ConfigToml {\n        agents: Some(AgentsToml {\n            enabled: Some(false),\n            max_depth: Some(2),\n            default_subagent_model: Some(\"gpt-5.6-terra\".to_string()),\n",
       "replace": "    let codex_home = TempDir::new()?;\n    let cfg = ConfigToml {\n        agents: Some(AgentsToml {\n            inherit_full_access: Some(true),\n            enabled: Some(false),\n            max_depth: Some(2),\n            default_subagent_model: Some(\"gpt-5.6-terra\".to_string()),\n",
       "expect": 1
     },
     {
-      "file": "codex-rs/core/src/config/config_tests.rs",
+      "file": "codex-rs/core/src/config/agent_config_tests.rs",
       "find": "    assert_eq!(\n        (\n            config.agents_enabled,\n            config.agent_max_depth,\n            config.agent_default_subagent_model.as_deref(),\n            config.agent_default_subagent_reasoning_effort,\n",
       "replace": "    assert_eq!(\n        (\n            config.agents_enabled,\n            config.agent_inherit_full_access,\n            config.agent_max_depth,\n            config.agent_default_subagent_model.as_deref(),\n            config.agent_default_subagent_reasoning_effort,\n",
       "expect": 1
     },
     {
-      "file": "codex-rs/core/src/config/config_tests.rs",
+      "file": "codex-rs/core/src/config/agent_config_tests.rs",
       "find": "        ),\n        (\n            false,\n            2,\n            Some(\"gpt-5.6-terra\"),\n            Some(ReasoningEffort::High),\n",
       "replace": "        ),\n        (\n            false,\n            true,\n            2,\n            Some(\"gpt-5.6-terra\"),\n            Some(ReasoningEffort::High),\n",
-      "expect": 1
-    },
-    {
-      "file": "codex-rs/core/src/config/config_tests.rs",
-      "find": "async fn load_config_normalizes_agent_role_nickname_candidates() -> std::io::Result<()> {\n    let codex_home = TempDir::new()?;\n    let cfg = ConfigToml {\n        agents: Some(AgentsToml {\n            enabled: None,\n            max_concurrent_threads_per_session: None,\n            max_depth: None,\n",
-      "replace": "async fn load_config_normalizes_agent_role_nickname_candidates() -> std::io::Result<()> {\n    let codex_home = TempDir::new()?;\n    let cfg = ConfigToml {\n        agents: Some(AgentsToml {\n            inherit_full_access: None,\n            enabled: None,\n            max_concurrent_threads_per_session: None,\n            max_depth: None,\n",
-      "expect": 1
-    },
-    {
-      "file": "codex-rs/core/src/config/config_tests.rs",
-      "find": "async fn load_config_rejects_empty_agent_role_nickname_candidates() -> std::io::Result<()> {\n    let codex_home = TempDir::new()?;\n    let cfg = ConfigToml {\n        agents: Some(AgentsToml {\n            enabled: None,\n            max_concurrent_threads_per_session: None,\n            max_depth: None,\n",
-      "replace": "async fn load_config_rejects_empty_agent_role_nickname_candidates() -> std::io::Result<()> {\n    let codex_home = TempDir::new()?;\n    let cfg = ConfigToml {\n        agents: Some(AgentsToml {\n            inherit_full_access: None,\n            enabled: None,\n            max_concurrent_threads_per_session: None,\n            max_depth: None,\n",
-      "expect": 1
-    },
-    {
-      "file": "codex-rs/core/src/config/config_tests.rs",
-      "find": "async fn load_config_rejects_duplicate_agent_role_nickname_candidates() -> std::io::Result<()> {\n    let codex_home = TempDir::new()?;\n    let cfg = ConfigToml {\n        agents: Some(AgentsToml {\n            enabled: None,\n            max_concurrent_threads_per_session: None,\n            max_depth: None,\n",
-      "replace": "async fn load_config_rejects_duplicate_agent_role_nickname_candidates() -> std::io::Result<()> {\n    let codex_home = TempDir::new()?;\n    let cfg = ConfigToml {\n        agents: Some(AgentsToml {\n            inherit_full_access: None,\n            enabled: None,\n            max_concurrent_threads_per_session: None,\n            max_depth: None,\n",
-      "expect": 1
-    },
-    {
-      "file": "codex-rs/core/src/config/config_tests.rs",
-      "find": "async fn load_config_rejects_unsafe_agent_role_nickname_candidates() -> std::io::Result<()> {\n    let codex_home = TempDir::new()?;\n    let cfg = ConfigToml {\n        agents: Some(AgentsToml {\n            enabled: None,\n            max_concurrent_threads_per_session: None,\n            max_depth: None,\n",
-      "replace": "async fn load_config_rejects_unsafe_agent_role_nickname_candidates() -> std::io::Result<()> {\n    let codex_home = TempDir::new()?;\n    let cfg = ConfigToml {\n        agents: Some(AgentsToml {\n            inherit_full_access: None,\n            enabled: None,\n            max_concurrent_threads_per_session: None,\n            max_depth: None,\n",
       "expect": 1
     },
     {
@@ -182,8 +158,8 @@
     },
     {
       "file": "codex-rs/core/src/session/turn_context.rs",
-      "find": "\n    /// Returns the selected environment's permissions, or the thread's permissions when none is ready.\n    pub(crate) fn permission_profile(&self) -> PermissionProfile {\n        self.initial_environments\n            .permission_profile_or_else(|| self.config.permissions.effective_permission_profile())\n    }\n",
-      "replace": "\n    /// Returns the selected environment's permissions, or the thread's permissions when none is ready.\n    pub(crate) fn permission_profile(&self) -> PermissionProfile {\n        if let Some(inherited) = self\n            .extension_data\n            .get::<super::inherited_permissions::InheritedPermissions>()\n        {\n            return inherited.permission_profile.clone();\n        }\n        self.initial_environments\n            .permission_profile_or_else(|| self.config.permissions.effective_permission_profile())\n    }\n",
+      "find": "\n    /// Returns the thread's permissions unless its sole selected environment is ready.\n    pub(crate) fn permission_profile(&self) -> PermissionProfile {\n        self.initial_environments\n            .permission_profile_or_else(|| self.config.permissions.effective_permission_profile())\n    }\n",
+      "replace": "\n    /// Returns the thread's permissions unless its sole selected environment is ready.\n    pub(crate) fn permission_profile(&self) -> PermissionProfile {\n        if let Some(inherited) = self\n            .extension_data\n            .get::<super::inherited_permissions::InheritedPermissions>()\n        {\n            return inherited.permission_profile.clone();\n        }\n        self.initial_environments\n            .permission_profile_or_else(|| self.config.permissions.effective_permission_profile())\n    }\n",
       "expect": 1
     },
     {

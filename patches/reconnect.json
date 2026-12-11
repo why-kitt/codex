@@ -28,8 +28,8 @@
     },
     {
       "file": "codex-rs/core/src/config/mod.rs",
-      "find": "        if let Some(provider) = model_providers.get_mut(GCP_PROVIDER_ID) {\n            apply_default_gcp_auth(provider, &resolved_cwd);\n        }\n\n        let model_provider_id = config_layer_stack.required_model_provider().map(str::to_string)\n",
-      "replace": "        if let Some(provider) = model_providers.get_mut(GCP_PROVIDER_ID) {\n            apply_default_gcp_auth(provider, &resolved_cwd);\n        }\n\n        let reconnect = cfg.reconnect.unwrap_or_default();\n        if reconnect.mode == ReconnectMode::Fixed && reconnect.interval_ms.is_none_or(|ms| ms == 0) {\n            return Err(std::io::Error::new(\n                std::io::ErrorKind::InvalidInput,\n                \"reconnect.mode = \\\"fixed\\\" requires reconnect.interval_ms to be greater than zero\",\n            ));\n        }\n\n        let model_provider_id = config_layer_stack.required_model_provider().map(str::to_string)\n",
+      "find": "        if let Some(provider) = model_providers.get_mut(GCP_PROVIDER_ID) {\n            apply_default_gcp_auth(provider, &resolved_cwd);\n        }\n\n",
+      "replace": "        if let Some(provider) = model_providers.get_mut(GCP_PROVIDER_ID) {\n            apply_default_gcp_auth(provider, &resolved_cwd);\n        }\n\n        let reconnect = cfg.reconnect.unwrap_or_default();\n        if reconnect.mode == ReconnectMode::Fixed && reconnect.interval_ms.is_none_or(|ms| ms == 0) {\n            return Err(std::io::Error::new(\n                std::io::ErrorKind::InvalidInput,\n                \"reconnect.mode = \\\"fixed\\\" requires reconnect.interval_ms to be greater than zero\",\n            ));\n        }\n\n",
       "expect": 1
     },
     {
@@ -46,8 +46,8 @@
     },
     {
       "file": "codex-rs/core/src/responses_retry.rs",
-      "find": "const INITIAL_CONNECTION_RETRY_DELAY: Duration = Duration::from_secs(5);\nconst MAX_CONNECTION_RETRY_DELAY: Duration = Duration::from_secs(60);\n\n#[derive(Debug, Clone, Copy)]\n",
-      "replace": "const INITIAL_CONNECTION_RETRY_DELAY: Duration = Duration::from_secs(5);\nconst MAX_CONNECTION_RETRY_DELAY: Duration = Duration::from_secs(60);\n\n/// Returns the configured constant delay when `reconnect.mode = \"fixed\"`.\n///\n/// `reconnect.mode = \"fixed\"` is validated to carry a positive `interval_ms` while the\n/// config is loaded, so a zero delay here would only come from a directly constructed\n/// `Config`.\nfn fixed_reconnect_delay(reconnect: &ReconnectConfigToml) -> Option<Duration> {\n    match reconnect.mode {\n        ReconnectMode::Default => None,\n        ReconnectMode::Fixed => Some(Duration::from_millis(\n            reconnect.interval_ms.unwrap_or_default(),\n        )),\n    }\n}\n\n#[derive(Debug, Clone, Copy)]\n",
+      "find": "const INITIAL_CONNECTION_RETRY_DELAY: Duration = Duration::from_secs(5);\nconst MAX_CONNECTION_RETRY_DELAY: Duration = Duration::from_secs(60);\nconst MAX_POST_TURN_REMOTE_COMPACTION_RETRIES: u64 = 2;\n",
+      "replace": "const INITIAL_CONNECTION_RETRY_DELAY: Duration = Duration::from_secs(5);\nconst MAX_CONNECTION_RETRY_DELAY: Duration = Duration::from_secs(60);\nconst MAX_POST_TURN_REMOTE_COMPACTION_RETRIES: u64 = 2;\n\n/// Returns the configured constant delay when `reconnect.mode = \"fixed\"`.\n///\n/// `reconnect.mode = \"fixed\"` is validated to carry a positive `interval_ms` while the\n/// config is loaded, so a zero delay here would only come from a directly constructed\n/// `Config`.\nfn fixed_reconnect_delay(reconnect: &ReconnectConfigToml) -> Option<Duration> {\n    match reconnect.mode {\n        ReconnectMode::Default => None,\n        ReconnectMode::Fixed => Some(Duration::from_millis(\n            reconnect.interval_ms.unwrap_or_default(),\n        )),\n    }\n}\n",
       "expect": 1
     },
     {
@@ -88,13 +88,13 @@
     {
       "file": "codex-rs/tui/src/slash_command.rs",
       "find": "    Status,\n    Daemon,\n",
-      "replace": "    Status,\n    Reconnect,\n    Daemon,\n",
+      "replace": "    Status,\n    Reconnect,\n    ReconnectAuto,\n    Daemon,\n",
       "expect": 1
     },
     {
       "file": "codex-rs/tui/src/slash_command.rs",
       "find": "            SlashCommand::Status => \"show current session configuration and token usage\",\n            SlashCommand::Cd => \"change the current working directory\",\n",
-      "replace": "            SlashCommand::Status => \"show current session configuration and token usage\",\n            SlashCommand::Reconnect => \"show or update stream reconnect timing and retry budget\",\n            SlashCommand::Cd => \"change the current working directory\",\n",
+      "replace": "            SlashCommand::Status => \"show current session configuration and token usage\",\n            SlashCommand::Reconnect => \"show or update stream reconnect timing and retry budget\",\n            SlashCommand::ReconnectAuto => \"toggle forced upstream retries for this CLI session\",\n            SlashCommand::Cd => \"change the current working directory\",\n",
       "expect": 1
     },
     {
@@ -106,19 +106,19 @@
     {
       "file": "codex-rs/tui/src/slash_command.rs",
       "find": "                | SlashCommand::Ide\n                | SlashCommand::Rename\n        )\n",
-      "replace": "                | SlashCommand::Ide\n                | SlashCommand::Rename\n                | SlashCommand::Reconnect\n        )\n",
+      "replace": "                | SlashCommand::Ide\n                | SlashCommand::Rename\n                | SlashCommand::Reconnect\n                | SlashCommand::ReconnectAuto\n        )\n",
       "expect": 1
     },
     {
       "file": "codex-rs/tui/src/slash_command.rs",
       "find": "                | SlashCommand::Raw\n        )\n",
-      "replace": "                | SlashCommand::Raw\n                | SlashCommand::Reconnect\n        )\n",
+      "replace": "                | SlashCommand::Raw\n                | SlashCommand::Reconnect\n                | SlashCommand::ReconnectAuto\n        )\n",
       "expect": 1
     },
     {
       "file": "codex-rs/tui/src/slash_command.rs",
       "find": "            | SlashCommand::Btw => true,\n",
-      "replace": "            | SlashCommand::Btw\n            | SlashCommand::Reconnect => true,\n",
+      "replace": "            | SlashCommand::Btw\n            | SlashCommand::Reconnect\n            | SlashCommand::ReconnectAuto => true,\n",
       "expect": 1
     },
     {
@@ -130,7 +130,7 @@
     {
       "file": "codex-rs/tui/src/chatwidget/slash_dispatch.rs",
       "find": "            SlashCommand::Warnings => self.app_event_tx.send(AppEvent::OpenWarnings),\n            SlashCommand::Status => {\n",
-      "replace": "            SlashCommand::Warnings => self.app_event_tx.send(AppEvent::OpenWarnings),\n            SlashCommand::Reconnect => {\n                self.show_reconnect_status();\n            }\n            SlashCommand::Status => {\n",
+      "replace": "            SlashCommand::Warnings => self.app_event_tx.send(AppEvent::OpenWarnings),\n            SlashCommand::Reconnect => {\n                self.show_reconnect_status();\n            }\n            SlashCommand::ReconnectAuto => {\n                self.app_event_tx.send(AppEvent::ToggleForceUpstreamRetry);\n            }\n            SlashCommand::Status => {\n",
       "expect": 1
     },
     {
@@ -142,7 +142,7 @@
     {
       "file": "codex-rs/tui/src/chatwidget/slash_dispatch.rs",
       "find": "            | SlashCommand::Status\n            | SlashCommand::Daemon\n",
-      "replace": "            | SlashCommand::Status\n            | SlashCommand::Reconnect\n            | SlashCommand::Daemon\n",
+      "replace": "            | SlashCommand::Status\n            | SlashCommand::Reconnect\n            | SlashCommand::ReconnectAuto\n            | SlashCommand::Daemon\n",
       "expect": 1
     },
     {
@@ -166,7 +166,7 @@
     {
       "file": "codex-rs/tui/src/bottom_pane/slash_commands.rs",
       "find": "                SlashCommand::Status,\n                SlashCommand::Daemon,\n",
-      "replace": "                SlashCommand::Status,\n                SlashCommand::Reconnect,\n                SlashCommand::Daemon,\n",
+      "replace": "                SlashCommand::Status,\n                SlashCommand::Reconnect,\n                SlashCommand::ReconnectAuto,\n                SlashCommand::Daemon,\n",
       "expect": 1
     },
     {
@@ -183,6 +183,12 @@
       "file": "codex-rs/thread-manager-sample/src/main.rs",
       "find": "        feedback_enabled: false,\n",
       "replace": "        feedback_enabled: false,\n        reconnect: Default::default(),\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/responses_retry.rs",
+      "find": "        // Changing transport must not bypass the server's retry deadline.\n        if let Some(retry_after) = retry_after {\n            tokio::time::sleep_until(retry_after.deadline()).await;\n        }\n",
+      "replace": "        // Default timing preserves the server deadline; fixed mode keeps its interval.\n        if let Some(fixed) = fixed_delay {\n            tokio::time::sleep(fixed).await;\n        } else if let Some(retry_after) = retry_after {\n            tokio::time::sleep_until(retry_after.deadline()).await;\n        }\n",
       "expect": 1
     }
   ]
