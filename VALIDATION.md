@@ -1,4 +1,20 @@
-# rust-v0.177.1 轻量适配验证
+# rust-v0.177.3 轻量适配验证
+
+2026-12-12（北京时间）查询 GitHub 官方最新正式 release，确认为 `rust-v0.177.3`。发布时间为 `2026-12-11T23:26:08Z`，即北京时间 2026-12-12 07:26:08。官方标签对象为 `2fa942ab837a7506bdaba759072956717f496a9d`，源码提交为 `58a34cdec07973026e933ce8ee6d436df11d22b9`，源码树为 `6d2ef2fbbd4b3e2f6b1e9281e1e2dc0a0447afd3`。
+
+- 普通 GitHub Git 连接不稳定，改从官方 Git Data API 获取 32 个增量源码 blob，逐一验证 Git SHA。结合上一版已有对象生成的完整源码树、原始 commit 和 annotated tag 均与官方 SHA 完全一致；从这些已核验对象的 Git 归档提取干净检查目标。
+- 6 组补丁的 155 项编辑在干净源码上检查和实际应用全部通过，覆盖 49 个文件；本版无需修改补丁 JSON。
+- 上游改动仅与两个补丁目标重叠：`model-provider-info/src/lib.rs` 新增模型常量，`model-provider/src/capabilities.rs` 新增云端提供商的 Persistent reasoning 过滤。已核对实际代码并比较补丁前后的版本差异，两处上游改动均完整保留。
+- 48 个 Rust 文件通过本机 `rustfmt --check --edition 2024 --config skip_children=true`。这是语法和格式检查，不是 Rust 类型检查。
+- 配置 schema 的 JSON 可解析，503 个本地引用全部有效；按回复数压缩配置仍为可选整数，强制重试开关仍不进入持久化 schema。
+- 构建工作流 YAML 可解析，11 个打包参数均与上游实际 CLI 定义匹配。打包实现、工作区构建配置和 Rust 工具链未发生变化（仅发布版本号更新）；上游工具链仍为 `1.99.1`。
+- 已生成完整源码补丁，并通过 `git apply --check --whitespace=error` 检查。
+- 上级 `codex` 源码仓库已拉取该官方标签并切换到 `patch/rust-v0.177.3-force-retry`。49 个补丁文件与隔离检查结果逐一一致，源码和构建仓库均通过 Git 空白检查。旧改动保存在 stash `44729f1277062cf0f5673feca6028d332ef9d1b3`，原 `.tmp` 缓存保留。
+- 完成前再次查询官方最新正式 release，仍为 `rust-v0.177.3`。
+- 按本次要求未运行本地 `cargo build`、`cargo check`、`cargo test` 或 Clippy，未安装新工具链，未触发 CI 或发布产物。
+- 临时源码、已核验 Git 对象和检查记录位于 `.tmp/v1773-adaptation`；旧源码的 49 个补丁文件已按原始字节备份到其 `source-backup` 目录。
+
+## rust-v0.177.1 历史记录
 
 2026-12-11 查询 GitHub 最新正式 release，为同日发布的 `rust-v0.177.1`。已核对标签与官方源码提交 `68bee04c62461278e97c4b88a9b04770aaa8539b`，并在上级 `codex` 仓库拉取该标签。
 

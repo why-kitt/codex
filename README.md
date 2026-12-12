@@ -19,7 +19,7 @@ scripts/apply_patches.py                  # 补丁应用器（断言锚点唯一
 
 1. 把本目录内容推到你的私有仓库。
 2. GitHub → Actions → **Build patched Windows x64** → **Run workflow**。
-   - `tag` 留空时取 `openai/codex` 最新正式 release。本版已适配 2026-12-11 发布的 `rust-v0.177.1`，源码 commit 为 `68bee04c62461278e97c4b88a9b04770aaa8539b`。指定此 tag 可复现本版检查。
+   - `tag` 留空时取 `openai/codex` 最新正式 release。本版已适配北京时间 2026-12-12（UTC 2026-12-11）发布的 `rust-v0.177.3`，源码 commit 为 `58a34cdec07973026e933ce8ee6d436df11d22b9`。指定此 tag 可复现本版检查。
    - `publish_release` 控制是否发 Release（只跑构建时取消勾选，省存储）。
 3. 产物：
    - **Artifact** `codex-windows-x64`（保留 7 天）：`codex-<tag>-windows-x64.zip`（完整包）+ `.patch`（打过的完整 diff）。
