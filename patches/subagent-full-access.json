@@ -16,8 +16,8 @@
     },
     {
       "file": "codex-rs/core/src/agent/control.rs",
-      "find": "mod interrupt;\nmod legacy;\nmod mailbox;\nmod residency;\npub use residency::ThreadEvictionOutcome;\nmod resume;\n",
-      "replace": "mod interrupt;\nmod legacy;\nmod mailbox;\nmod permissions;\nmod residency;\npub use residency::ThreadEvictionOutcome;\nmod resume;\n",
+      "find": "mod interrupt;\nmod legacy;\nmod mailbox;\nmod residency;\npub use residency::ThreadEvictionOutcome;\npub use residency::ThreadEvictionPolicy;\nmod resume;\n",
+      "replace": "mod interrupt;\nmod legacy;\nmod mailbox;\nmod permissions;\nmod residency;\npub use residency::ThreadEvictionOutcome;\npub use residency::ThreadEvictionPolicy;\nmod resume;\n",
       "expect": 1
     },
     {

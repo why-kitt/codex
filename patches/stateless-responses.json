@@ -52,8 +52,8 @@
     },
     {
       "file": "codex-rs/core/src/client.rs",
-      "find": "    /// WebSocket use is controlled by provider capability and session-scoped fallback state.\n    pub fn responses_websocket_enabled(&self) -> bool {\n        if !self.state.provider.info().supports_websockets\n            || self.state.disable_websockets.load(Ordering::Relaxed)\n        {\n            return false;\n",
-      "replace": "    /// WebSocket use is controlled by provider capability and session-scoped fallback state.\n    pub fn responses_websocket_enabled(&self) -> bool {\n        if !self.state.provider.info().supports_websockets\n            || self.state.provider.info().stateless_responses()\n            || self.state.disable_websockets.load(Ordering::Relaxed)\n        {\n            return false;\n",
+      "find": "    fn active_websocket_generation(&self) -> Option<u64> {\n        if !self.state.provider.info().supports_websockets {\n            return None;\n        }\n",
+      "replace": "    fn active_websocket_generation(&self) -> Option<u64> {\n        if !self.state.provider.info().supports_websockets\n            || self.state.provider.info().stateless_responses()\n        {\n            return None;\n        }\n",
       "expect": 1
     },
     {

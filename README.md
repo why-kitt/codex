@@ -19,7 +19,7 @@ scripts/apply_patches.py                  # 补丁应用器（断言锚点唯一
 
 1. 把本目录内容推到你的私有仓库。
 2. GitHub → Actions → **Build patched Windows x64** → **Run workflow**。
-   - `tag` 留空时取 `openai/codex` 最新正式 release。本版已适配北京时间 2026-12-13（UTC 2026-12-12）发布的 `rust-v0.177.4`，源码 commit 为 `50c90d2e9294930c2a5ee77eb106498f1e2a096e`。指定此 tag 可复现本版检查。
+   - `tag` 留空时取 `openai/codex` 最新正式 release。本版已适配北京时间 2026-12-16（UTC 2026-12-15）发布的 `rust-v0.178.0`，源码 commit 为 `1009efd55b938f3e7c7e04d2ca19e4e54b2d389d`。指定此 tag 可复现本版检查。
    - `publish_release` 控制是否发 Release（只跑构建时取消勾选，省存储）。
 3. 产物：
    - **Artifact** `codex-windows-x64`（保留 7 天）：`codex-<tag>-windows-x64.zip`（完整包）+ `.patch`（打过的完整 diff）。
@@ -44,6 +44,8 @@ codex-resources/codex-windows-sandbox-setup.exe
 流水线从上游 `codex-rs/rust-toolchain.toml` 读取 Rust 版本（本版为 `1.99.1`），并显式构建、打包 `codex-exec-server.exe`，避免打包步骤另行启动默认配置的 Cargo 构建。
 
 Windows CI 在依赖解析前启用 Git 长路径，并设置 `CARGO_NET_GIT_FETCH_WITH_CLI=true`，与上游 `setup-ci` 一致，支持检出新版 `rusty_v8` 的 Chromium/Rust 子模块。
+
+V8 预构建版本由上游脚本解析。下载沿用官方的临时错误重试和缓存刷新参数，保留清单与产物的 SHA-256 校验，并将 archive 和 binding 一起提供给 Cargo。
 
 上游如果重构了锚点代码，`apply_patches.py` 会直接报锚点命中数不符并让构建失败（不会输出半打补丁的产物）。
 
