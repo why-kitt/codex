@@ -11,7 +11,7 @@ patches/response-interval-compaction.json # 按已完成的模型回复数压缩
 patches/runtime-console.json              # 进程内重连设置与 Windows 后台命令窗口修复
 patches/stateless-responses.json           # 轮换上游资源的中转站兼容模式
 patches/subagent-full-access.json          # 主对话 Full Access 权限同步
-patches/upstream-force-retry.json          # 进程内强制重试临时上游错误
+patches/upstream-force-retry.json          # --autoretry 启动参数和 /reconnect-auto 进程内开关
 scripts/apply_patches.py                  # 补丁应用器（断言锚点唯一命中；支持新建文件）
 ```
 
@@ -19,7 +19,7 @@ scripts/apply_patches.py                  # 补丁应用器（断言锚点唯一
 
 1. 把本目录内容推到你的私有仓库。
 2. GitHub → Actions → **Build patched Windows x64** → **Run workflow**。
-   - `tag` 留空时取 `openai/codex` 最新正式 release。本版已适配北京时间 2026-12-16（UTC 2026-12-15）发布的 `rust-v0.178.0`，源码 commit 为 `1009efd55b938f3e7c7e04d2ca19e4e54b2d389d`。指定此 tag 可复现本版检查。
+   - `tag` 留空时取 `openai/codex` 最新正式 release。本版已适配 2026-12-23 发布的 `rust-v0.180.0`，源码 commit 为 `cc8ab2ea5654c15673ca3095fee461c88429a0c3`。指定此 tag 可复现本版检查。
    - `publish_release` 控制是否发 Release（只跑构建时取消勾选，省存储）。
 3. 产物：
    - **Artifact** `codex-windows-x64`（保留 7 天）：`codex-<tag>-windows-x64.zip`（完整包）+ `.patch`（打过的完整 diff）。
@@ -39,7 +39,7 @@ codex-resources/codex-command-runner.exe
 codex-resources/codex-windows-sandbox-setup.exe
 ```
 
-解压后直接运行 `bin\codex.exe`。普通本地会话默认使用**进程内后端**，不会接入或自动安装共享 daemon，避免前台有补丁而后台被官方更新替换。AnySearch/命令工具从完整包中解析宿主。显式远程会话和 `codex agents` 保留上游行为；远程会话不支持本地 `/reconnect` 覆盖。
+解压后直接运行 `bin\codex.exe`，或用 `bin\codex.exe --autoretry` 在启动时开启强制自动重试。普通本地会话默认使用**进程内后端**，不会接入或自动安装共享 daemon，避免前台有补丁而后台被官方更新替换。AnySearch/命令工具从完整包中解析宿主。显式远程会话不支持本地 `/reconnect` 覆盖。
 
 流水线从上游 `codex-rs/rust-toolchain.toml` 读取 Rust 版本（本版为 `1.99.1`），并显式构建、打包 `codex-exec-server.exe`，避免打包步骤另行启动默认配置的 Cargo 构建。
 
@@ -78,6 +78,18 @@ max_retries = 5000    # 可选：覆盖 stream_max_retries（默认 5，原硬�
 - `max_retries` 之所以需要单独一个开关：`openai` 是保留的 provider id，不能用 `[model_providers.openai]` 设置 `stream_max_retries`。
 - 不配置 `[reconnect]` 时重试策略沿用上游默认；本地会话仍默认使用进程内后端。
 
+## 用 `--autoretry` 启动自动重试
+
+强制自动重试默认关闭。在本地交互会话中加上 `--autoretry`，首次请求前就会开启 `/reconnect-auto` 对应的开关。
+
+```powershell
+bin\codex.exe --autoretry
+bin\codex.exe resume --last --autoretry
+bin\codex.exe --autoretry fork --last
+```
+
+`--autoretry` 可以放在 `resume`、`fork` 或 `agents` 前后。带此参数的 `codex agents` 使用进程内后端，省略时沿用上游默认行为。该参数不适用于 `--remote`、`--cloud` 或非交互子命令。
+
 ## `/reconnect` 与 `/reconnect-auto` 命令（TUI 内动态调整）
 
 启动时读取配置作为默认值。TUI 的 `/reconnect` **只覆盖当前 CLI 进程的内存设置**，不写入 `config.toml`；普通请求在下一次决定是否重试时采用新设置，已经开始的等待不被中断。覆盖持续到进程退出，新进程重新读取配置默认值。
@@ -99,7 +111,7 @@ max_retries = 5000    # 可选：覆盖 stream_max_retries（默认 5，原硬�
 - 命令在任务运行中、side conversation、queued（排队）场景下均可用，行为与 `/status` 一致。
 - `fixed` 要求 `interval_ms > 0`；配置层加载时会校验，`/reconnect fixed 0` 直接被解析层拒绝。
 
-强制自动重试默认关闭。`/reconnect-auto` 不带参数，每次输入切换一次：首次开启，再次输入关闭。切换后显示 `Upstream force retry: on|off; active until CLI exit` 提示。
+`/reconnect-auto` 不带参数，每次输入切换一次。用 `--autoretry` 启动后，首次输入会关闭强制自动重试，再次输入会重新开启。切换后显示 `Upstream force retry: on|off; active until CLI exit` 提示。
 
 开启后，部分直接返回的 HTTP 408、429、5xx，以及暂时容量不足，在缺少服务端重试时间时也进入现有重试规则。已有重试规则、`fixed` 间隔和次数上限继续生效；次数耗尽仍结束本轮。认证失败、额度耗尽、配置和输入错误、手动取消保留原有处理。
 

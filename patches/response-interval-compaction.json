@@ -82,8 +82,8 @@
     },
     {
       "file": "codex-rs/core/src/session/mod.rs",
-      "find": "    pub(crate) async fn send_event(&self, turn_context: &TurnContext, msg: EventMsg) {\n        crate::agent::turn_metrics::record_terminal_event",
-      "replace": "    pub(crate) async fn send_event(&self, turn_context: &TurnContext, msg: EventMsg) {\n        self.send_event_with_persistence(turn_context, msg, /*persist*/ true)\n            .await;\n    }\n\n    async fn send_event_with_persistence(\n        &self,\n        turn_context: &TurnContext,\n        msg: EventMsg,\n        persist: bool,\n    ) {\n        crate::agent::turn_metrics::record_terminal_event",
+      "find": "    pub(crate) async fn send_event(&self, turn_context: &TurnContext, msg: EventMsg) {\n",
+      "replace": "    pub(crate) async fn send_event(&self, turn_context: &TurnContext, msg: EventMsg) {\n        self.send_event_with_persistence(turn_context, msg, /*persist*/ true)\n            .await;\n    }\n\n    async fn send_event_with_persistence(\n        &self,\n        turn_context: &TurnContext,\n        msg: EventMsg,\n        persist: bool,\n    ) {\n",
       "expect": 1
     },
     {
@@ -136,8 +136,14 @@
     },
     {
       "file": "codex-rs/core/src/session/turn.rs",
-      "find": "    // Compact if the configured auto-compaction budget or usable context window is exhausted.\n    if token_status.token_limit_reached || candidate.is_some() {",
-      "replace": "    let interval_reason = response_interval_reason(sess, turn_context).await;\n    if interval_reason.is_some() || token_status.token_limit_reached || candidate.is_some() {",
+      "find": "    let candidate = super::async_compaction::take_ready(sess, turn_context).await;",
+      "replace": "    let candidate = super::async_compaction::take_ready(sess, turn_context).await;\n    let interval_reason = response_interval_reason(sess, turn_context).await;",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/core/src/session/turn.rs",
+      "find": "    } else if token_status.token_limit_reached {\n        CompactionFallback::Foreground",
+      "replace": "    } else if interval_reason.is_some() || token_status.token_limit_reached {\n        CompactionFallback::Foreground",
       "expect": 1
     },
     {
@@ -160,8 +166,8 @@
     },
     {
       "file": "codex-rs/core/src/session/turn.rs",
-      "find": "                        CompactionReason::ContextLimit,\n                        CompactionPhase::MidTurn,\n                        candidate,",
-      "replace": "                        interval_reason.unwrap_or(CompactionReason::ContextLimit),\n                        CompactionPhase::MidTurn,\n                        candidate,",
+      "find": "                        CompactionReason::ContextLimit,\n                        CompactionPhase::MidTurn,\n                        candidate,\n                        if token_limit_reached || reset_requested {",
+      "replace": "                        interval_reason.unwrap_or(CompactionReason::ContextLimit),\n                        CompactionPhase::MidTurn,\n                        candidate,\n                        if interval_reason.is_some() || token_limit_reached || reset_requested {",
       "expect": 1
     },
     {
@@ -173,7 +179,7 @@
     {
       "file": "codex-rs/core/src/session/turn.rs",
       "find": "                            build_hook_prompt_message(&stop_outcome.continuation_fragments)\n                        {\n                            sess.record_response_item_and_emit_turn_item(",
-      "replace": "                            build_hook_prompt_message(&stop_outcome.continuation_fragments)\n                        {\n                            if auto_compaction_enabled && let Some(reason) = interval_reason {\n                                let candidate =\n                                    super::async_compaction::take_ready(&sess, &turn_context).await;\n                                let installed = run_auto_compact(\n                                    &sess,\n                                    Arc::clone(&step_context),\n                                    Arc::clone(&step_context),\n                                    &mut client_session,\n                                    reason,\n                                    CompactionPhase::MidTurn,\n                                    candidate,\n                                )\n                                .await?;\n                                if installed\n                                    && run_pending_session_start_hooks(\n                                        &sess,\n                                        &turn_context,\n                                        &cancellation_token,\n                                    )\n                                    .await\n                                {\n                                    return Ok(None);\n                                }\n                            }\n                            sess.record_response_item_and_emit_turn_item(",
+      "replace": "                            build_hook_prompt_message(&stop_outcome.continuation_fragments)\n                        {\n                            if auto_compaction_enabled && let Some(reason) = interval_reason {\n                                let candidate =\n                                    super::async_compaction::take_ready(&sess, &turn_context).await;\n                                let installed = run_auto_compact(\n                                    &sess,\n                                    Arc::clone(&step_context),\n                                    Arc::clone(&step_context),\n                                    &mut client_session,\n                                    reason,\n                                    CompactionPhase::MidTurn,\n                                    candidate,\n                                    CompactionFallback::Foreground,\n                                )\n                                .await?;\n                                if installed\n                                    && run_pending_session_start_hooks(\n                                        &sess,\n                                        &turn_context,\n                                        &cancellation_token,\n                                    )\n                                    .await\n                                {\n                                    return Ok(None);\n                                }\n                            }\n                            sess.record_response_item_and_emit_turn_item(",
       "expect": 1
     },
     {

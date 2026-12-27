@@ -1,6 +1,6 @@
 {
   "name": "upstream-force-retry",
-  "description": "Process-only /reconnect-auto toggles normal bounded retries for transient upstream errors that would otherwise stop immediately.",
+  "description": "Enable bounded retries for transient upstream errors with --autoretry at startup or /reconnect-auto during a local interactive session.",
   "edits": [
     {
       "file": "codex-rs/protocol/src/error.rs",
@@ -22,19 +22,67 @@
     {
       "file": "codex-rs/config/src/lib.rs",
       "find": "pub use reconnect_runtime::effective_reconnect_config;\npub use reconnect_runtime::reconnect_retry_budget;\npub use reconnect_runtime::set_reconnect_override;\n",
-      "replace": "pub use reconnect_runtime::effective_reconnect_config;\npub use reconnect_runtime::force_upstream_retry_enabled;\npub use reconnect_runtime::reconnect_retry_budget;\npub use reconnect_runtime::set_reconnect_override;\npub use reconnect_runtime::toggle_force_upstream_retry;\n",
+      "replace": "pub use reconnect_runtime::effective_reconnect_config;\npub use reconnect_runtime::enable_force_upstream_retry;\npub use reconnect_runtime::force_upstream_retry_enabled;\npub use reconnect_runtime::reconnect_retry_budget;\npub use reconnect_runtime::set_reconnect_override;\npub use reconnect_runtime::toggle_force_upstream_retry;\n",
       "expect": 1
     },
     {
       "file": "codex-rs/config/src/reconnect_runtime.rs",
       "find": "use std::sync::RwLock;\n\nstatic OVERRIDE: RwLock<Option<ReconnectConfigToml>> = RwLock::new(None);\n",
-      "replace": "use std::sync::RwLock;\nuse std::sync::atomic::AtomicBool;\nuse std::sync::atomic::Ordering;\n\nstatic OVERRIDE: RwLock<Option<ReconnectConfigToml>> = RwLock::new(None);\nstatic FORCE_UPSTREAM_RETRY: AtomicBool = AtomicBool::new(false);\n\n/// True only after an interactive override in this CLI process.\npub fn force_upstream_retry_enabled() -> bool {\n    FORCE_UPSTREAM_RETRY.load(Ordering::Relaxed)\n}\n\n/// Toggle transient upstream retries and return the new process-local state.\npub fn toggle_force_upstream_retry() -> bool {\n    !FORCE_UPSTREAM_RETRY.fetch_xor(true, Ordering::Relaxed)\n}\n",
+      "replace": "use std::sync::RwLock;\nuse std::sync::atomic::AtomicBool;\nuse std::sync::atomic::Ordering;\n\nstatic OVERRIDE: RwLock<Option<ReconnectConfigToml>> = RwLock::new(None);\nstatic FORCE_UPSTREAM_RETRY: AtomicBool = AtomicBool::new(false);\n\n/// Enable transient upstream retries before the first request in this process.\npub fn enable_force_upstream_retry() {\n    FORCE_UPSTREAM_RETRY.store(true, Ordering::Relaxed);\n}\n\n/// Return the current state shared by --autoretry and /reconnect-auto.\npub fn force_upstream_retry_enabled() -> bool {\n    FORCE_UPSTREAM_RETRY.load(Ordering::Relaxed)\n}\n\n/// Toggle transient upstream retries and return the new process-local state.\npub fn toggle_force_upstream_retry() -> bool {\n    !FORCE_UPSTREAM_RETRY.fetch_xor(true, Ordering::Relaxed)\n}\n",
       "expect": 1
     },
     {
       "file": "codex-rs/config/src/reconnect_runtime.rs",
       "find": "pub fn reconnect_retry_budget(defaults: ReconnectConfigToml, provider_budget: u64) -> u64 {\n    effective_reconnect_config(defaults)\n        .max_retries\n        .unwrap_or(provider_budget)\n        .min(10_000)\n}\n",
-      "replace": "pub fn reconnect_retry_budget(defaults: ReconnectConfigToml, provider_budget: u64) -> u64 {\n    effective_reconnect_config(defaults)\n        .max_retries\n        .unwrap_or(provider_budget)\n        .min(10_000)\n}\n\n#[cfg(test)]\nmod tests {\n    use super::force_upstream_retry_enabled;\n    use super::toggle_force_upstream_retry;\n\n    #[test]\n    fn force_upstream_retry_toggles_and_returns_the_new_state() {\n        let initial = force_upstream_retry_enabled();\n        assert_eq!(toggle_force_upstream_retry(), !initial);\n        assert_eq!(force_upstream_retry_enabled(), !initial);\n        assert_eq!(toggle_force_upstream_retry(), initial);\n        assert_eq!(force_upstream_retry_enabled(), initial);\n    }\n}\n",
+      "replace": "pub fn reconnect_retry_budget(defaults: ReconnectConfigToml, provider_budget: u64) -> u64 {\n    effective_reconnect_config(defaults)\n        .max_retries\n        .unwrap_or(provider_budget)\n        .min(10_000)\n}\n\n#[cfg(test)]\nmod tests {\n    use super::enable_force_upstream_retry;\n    use super::force_upstream_retry_enabled;\n    use super::toggle_force_upstream_retry;\n\n    #[test]\n    fn startup_enable_is_idempotent_and_shares_the_interactive_toggle() {\n        assert!(!force_upstream_retry_enabled());\n        enable_force_upstream_retry();\n        enable_force_upstream_retry();\n        assert!(force_upstream_retry_enabled());\n        assert!(!toggle_force_upstream_retry());\n        assert!(!force_upstream_retry_enabled());\n        assert!(toggle_force_upstream_retry());\n        assert!(force_upstream_retry_enabled());\n        assert!(!toggle_force_upstream_retry());\n    }\n}\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/tui/src/cli.rs",
+      "find": "    pub no_daemon: bool,\n",
+      "replace": "    pub no_daemon: bool,\n\n    /// Start this local session with /reconnect-auto enabled for transient upstream errors.\n    #[arg(long)]\n    pub autoretry: bool,\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/cli/src/main.rs",
+      "find": "    /// Run the agents overview with an embedded app server.\n    #[arg(long)]\n    no_daemon: bool,\n",
+      "replace": "    /// Run the agents overview with an embedded app server.\n    #[arg(long)]\n    no_daemon: bool,\n\n    /// Start with /reconnect-auto enabled using an embedded app server.\n    #[arg(long)]\n    autoretry: bool,\n\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/cli/src/main.rs",
+      "find": "    reject_unsupported_worktree_for_subcommand(cli.interactive.shared.worktree, &cli.subcommand)?;\n",
+      "replace": "    if cli.interactive.autoretry\n        && !matches!(\n            cli.subcommand,\n            None | Some(Subcommand::Agents(_) | Subcommand::Resume(_) | Subcommand::Fork(_))\n        )\n    {\n        anyhow::bail!(\"--autoretry requires a local interactive session\");\n    }\n    reject_unsupported_worktree_for_subcommand(cli.interactive.shared.worktree, &cli.subcommand)?;\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/cli/src/main.rs",
+      "find": "        interactive.no_daemon |= options.no_daemon;\n",
+      "replace": "        interactive.no_daemon |= options.no_daemon;\n        interactive.autoretry |= options.autoretry;\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/cli/src/main.rs",
+      "find": "        no_alt_screen,\n        no_daemon,\n        prompt,\n",
+      "replace": "        no_alt_screen,\n        no_daemon,\n        autoretry,\n        prompt,\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/cli/src/main.rs",
+      "find": "    interactive.no_daemon |= no_daemon;\n",
+      "replace": "    interactive.no_daemon |= no_daemon;\n    interactive.autoretry |= autoretry;\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/cli/src/main.rs",
+      "find": "    #[test]\n    fn resume_and_fork_preserve_no_daemon() {\n",
+      "replace": "    #[test]\n    fn autoretry_is_opt_in_and_preserved_for_interactive_sessions() {\n        let default = MultitoolCli::try_parse_from([\"codex\"]).expect(\"parse\");\n        assert!(!default.interactive.autoretry);\n        let cli = MultitoolCli::try_parse_from([\"codex\", \"--autoretry\", \"hello\"]).expect(\"parse\");\n        assert!(cli.interactive.autoretry);\n        assert_eq!(cli.interactive.prompt.as_deref(), Some(\"hello\"));\n        let agents =\n            MultitoolCli::try_parse_from([\"codex\", \"agents\", \"--autoretry\"]).expect(\"parse\");\n        assert!(matches!(agents.subcommand, Some(Subcommand::Agents(opts)) if opts.autoretry));\n\n        for (command, finalize) in [\n            (\"resume\", finalize_resume_from_args as fn(&[&str]) -> TuiCli),\n            (\"fork\", finalize_fork_from_args as fn(&[&str]) -> TuiCli),\n        ] {\n            assert!(!finalize(&[\"codex\", command]).autoretry);\n            assert!(finalize(&[\"codex\", \"--autoretry\", command, \"--last\"]).autoretry);\n            assert!(finalize(&[\"codex\", command, \"--last\", \"--autoretry\"]).autoretry);\n        }\n    }\n\n    #[test]\n    fn resume_and_fork_preserve_no_daemon() {\n",
+      "expect": 1
+    },
+    {
+      "file": "codex-rs/tui/src/startup_orchestration.rs",
+      "find": "    if explicit_remote_endpoint.is_none() && !cli.agents_overview {\n        cli.no_daemon = true;\n    }\n",
+      "replace": "    if cli.autoretry {\n        if explicit_remote_endpoint.is_some() || cli.cloud.enabled {\n            return Err(std::io::Error::other(\n                \"--autoretry cannot be used with --remote or --cloud.\",\n            ));\n        }\n        codex_config::enable_force_upstream_retry();\n    }\n    if explicit_remote_endpoint.is_none() && (!cli.agents_overview || cli.autoretry) {\n        cli.no_daemon = true;\n    }\n",
       "expect": 1
     },
     {

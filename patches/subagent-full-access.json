@@ -39,8 +39,8 @@
     },
     {
       "file": "codex-rs/core/src/agent/control/runtime.rs",
-      "find": "            agent_execution_limiter: Arc::default(),\n            rollout_budget: Arc::default(),\n            root_service_tier: Arc::new(ArcSwapOption::from(None)),\n            shared_thread_instructions_provider: Arc::default(),\n        };\n        if let Some(rollout_budget) = rollout_budget {\n",
-      "replace": "            agent_execution_limiter: Arc::default(),\n            rollout_budget: Arc::default(),\n            root_service_tier: Arc::new(ArcSwapOption::from(None)),\n            root_permissions: Arc::new(ArcSwapOption::from(None)),\n            root_permissions_sync: Arc::default(),\n            shared_thread_instructions_provider: Arc::default(),\n        };\n        if let Some(rollout_budget) = rollout_budget {\n",
+      "find": "            root_service_tier: Arc::new(ArcSwapOption::from(None)),\n",
+      "replace": "            root_service_tier: Arc::new(ArcSwapOption::from(None)),\n            root_permissions: Arc::new(ArcSwapOption::from(None)),\n            root_permissions_sync: Arc::default(),\n",
       "expect": 1
     },
     {

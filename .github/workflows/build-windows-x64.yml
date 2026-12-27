@@ -297,7 +297,13 @@ jobs:
       - name: Smoke test codex.exe
         shell: pwsh
         working-directory: codex-src/codex-rs
-        run: ./target/release/codex.exe --version
+        run: |
+          ./target/release/codex.exe --autoretry --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($command in 'resume', 'fork', 'agents') {
+            ./target/release/codex.exe $command --autoretry --help | Out-Null
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Package artifacts
         id: package
@@ -361,11 +367,12 @@ jobs:
           Overrides apply until CLI exit without changing config.toml. Explicit retry limits also bound
           failed network connections. Windows background console fixes are supplied by upstream.
 
-          Adds parameterless /reconnect-auto to toggle retries for transient upstream 408/429/5xx and capacity
-          failures that would otherwise stop without retry advice. Existing timing and retry
-          limits apply; authentication, quota, input errors and cancellation keep upstream behavior.
-          Each invocation toggles the force switch and displays its new on/off state.
-          The switch is kept only in this CLI process and resets when it exits.
+          Run bin/codex.exe --autoretry to enable /reconnect-auto before the first request.
+          Local interactive sessions also accept the flag before or after resume, fork, or agents.
+          Use /reconnect to see the current setting and /reconnect-auto to toggle it.
+          This process-only option defaults to off. It retries transient upstream 408/429/5xx
+          and capacity failures within the existing timing and retry limits. Authentication,
+          quota, input errors and cancellation keep their usual behavior.
 
           Set model_auto_compact_response_interval to a positive integer to compact after that
           many completed model responses, including tool continuations. Zero or omitted disables it.
